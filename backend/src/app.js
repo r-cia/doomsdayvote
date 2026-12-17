@@ -29,7 +29,7 @@ export function buildApp({ deps = {}, config = {}, rotas }) {
     req.log.info(
       {
         reqId: req.id,
-        rota: req.routerPath ?? req.url,
+        rota: req.routeOptions?.url ?? req.url?.split('?')[0] ?? null,
         metodo: req.method,
         status: reply.statusCode,
         responseTime: Number(reply.elapsedTime.toFixed(2)),
