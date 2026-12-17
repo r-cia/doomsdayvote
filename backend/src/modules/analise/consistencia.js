@@ -163,7 +163,7 @@ const COLUNAS_RESULTADOS = [
 ];
 
 // Os status e as diferenças espelham validarConsistenciaBu; o teste de integração compara os dois caminhos.
-const REGRAS_SQL = [
+export const REGRAS_SQL = [
   {
     insuficiente: sql`bu.qt_comparecimento is null or bu.resultados_considerados = 0 or bu.tem_votos_nulos`,
     diferenca: sql`bu.soma_votos - bu.qt_comparecimento`,

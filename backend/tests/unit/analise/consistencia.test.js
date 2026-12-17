@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validarConsistenciaBu } from '../../../src/modules/analise/consistencia.js';
+import { REGRAS, REGRAS_SQL, validarConsistenciaBu } from '../../../src/modules/analise/consistencia.js';
 
 const buOk = {
   qt_aptos: 100,
@@ -72,6 +72,17 @@ describe('validarConsistenciaBu', () => {
     expect(comp.status).toBe('dados_insuficientes');
     const compAptos = regras.find((r) => r.regra === 'comparecimento_vs_aptos');
     expect(compAptos.status).toBe('dados_insuficientes');
+  });
+
+  it('mantém o contrato de ordem e quantidade entre regras JS e SQL', () => {
+    expect(REGRAS).toEqual([
+      'comparecimento_vs_votos',
+      'aptos_vs_comparecimento_abstencao',
+      'comparecimento_vs_aptos',
+      'biometria_vs_comparecimento',
+    ]);
+    expect(REGRAS_SQL).toHaveLength(REGRAS.length);
+    expect(REGRAS_SQL.every((regra) => regra.insuficiente && regra.diferenca && regra.divergente)).toBe(true);
   });
 
   it('não classifica divergência para biometria ausente', () => {
