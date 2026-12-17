@@ -120,16 +120,21 @@ function juntar(a, b) {
   return junto;
 }
 
-function medianaDoHistograma(histograma, total) {
+export function medianaDoHistograma(histograma, total) {
   if (total === 0) return null;
   const baldes = [...histograma.entries()].sort((x, y) => x[0] - y[0]);
   const posicoes = total % 2 === 1 ? [(total + 1) / 2] : [total / 2, total / 2 + 1];
 
   const valores = posicoes.map((posicao) => {
     let acumulado = 0;
-    for (const [, balde] of baldes) {
+    for (const [segundo, balde] of baldes) {
+      const anterior = acumulado;
       acumulado += balde.qt;
-      if (acumulado >= posicao) return balde.somaMs / balde.qt;
+      if (acumulado >= posicao) {
+        if (balde.qt === 1) return balde.somaMs;
+        const fracao = (posicao - anterior - 0.5) / balde.qt;
+        return Number(segundo) * 1000 + Math.max(0, Math.min(1, fracao)) * 1000;
+      }
     }
     return null;
   });
