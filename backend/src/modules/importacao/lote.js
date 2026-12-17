@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
+import { sql } from 'kysely';
 import { instanteOrigemSql } from '../../lib/datas.js';
 
 export function calcularSha256(caminho) {
@@ -13,51 +14,32 @@ export function calcularSha256(caminho) {
 }
 
 export async function iniciarLote(db, { nomeArquivo, sha256, tamanhoBytes, capturedAt }) {
+  const resultado = await sql`
+    insert into lote_importacao (nome_arquivo, sha256, tamanho_bytes, captured_at, started_at, status)
+    values (${nomeArquivo}, ${sha256}, ${tamanhoBytes}, ${capturedAt}, now(), 'processando')
+    on conflict (sha256) do update set
+      status = 'processando',
+      started_at = now(),
+      imported_at = null,
+      duracao_ms = null,
+      qt_linhas = null,
+      qt_linhas_importadas = null,
+      qt_erros = 0,
+      qt_alertas = 0,
+      erro_codigo = null,
+      erro_mensagem = null
+    where lote_importacao.status <> 'concluido'
+    returning *
+  `.execute(db);
+
+  if (resultado.rows[0]) return { ignorado: false, lote: resultado.rows[0] };
+
   const existente = await db
     .selectFrom('lote_importacao')
     .selectAll()
     .where('sha256', '=', sha256)
     .executeTakeFirst();
-
-  if (existente?.status === 'concluido') {
-    return { ignorado: true, lote: existente };
-  }
-
-  if (existente) {
-    const lote = await db
-      .updateTable('lote_importacao')
-      .set({
-        status: 'processando',
-        started_at: new Date(),
-        imported_at: null,
-        duracao_ms: null,
-        qt_linhas: null,
-        qt_linhas_importadas: null,
-        qt_erros: 0,
-        qt_alertas: 0,
-        erro_codigo: null,
-        erro_mensagem: null,
-      })
-      .where('id', '=', existente.id)
-      .returningAll()
-      .executeTakeFirstOrThrow();
-    return { ignorado: false, lote };
-  }
-
-  const lote = await db
-    .insertInto('lote_importacao')
-    .values({
-      nome_arquivo: nomeArquivo,
-      sha256,
-      tamanho_bytes: tamanhoBytes,
-      captured_at: capturedAt,
-      started_at: new Date(),
-      status: 'processando',
-    })
-    .returningAll()
-    .executeTakeFirstOrThrow();
-
-  return { ignorado: false, lote };
+  return { ignorado: true, lote: existente };
 }
 
 export async function concluirLote(db, loteId, { leiaute, dtGeracaoArquivo, qtLinhas, qtLinhasImportadas, qtErros, qtAlertas, metadados, duracaoMs }) {
