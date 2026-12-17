@@ -1,5 +1,6 @@
 const DIGITOS = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 export const SIMULACOES_BENFORD = 10_000
+export const MAX_AMOSTRAS_MONTE_CARLO = 2000
 const distribuicoesMonteCarlo = new Map()
 
 export const ESPERADO_BENFORD = Object.freeze(
@@ -13,14 +14,15 @@ export const LIMIAR_MAD = Object.freeze([
 ])
 
 function distribuicaoMonteCarlo(n) {
-  if (distribuicoesMonteCarlo.has(n)) {
-    const distribuicao = distribuicoesMonteCarlo.get(n)
-    distribuicoesMonteCarlo.delete(n)
-    distribuicoesMonteCarlo.set(n, distribuicao)
+  const amostras = Math.min(n, MAX_AMOSTRAS_MONTE_CARLO)
+  if (distribuicoesMonteCarlo.has(amostras)) {
+    const distribuicao = distribuicoesMonteCarlo.get(amostras)
+    distribuicoesMonteCarlo.delete(amostras)
+    distribuicoesMonteCarlo.set(amostras, distribuicao)
     return distribuicao
   }
 
-  let estado = (n ^ 0x9e3779b9) >>> 0 || 1
+  let estado = (amostras ^ 0x9e3779b9) >>> 0 || 1
   const aleatorio = () => {
     estado ^= estado << 13
     estado ^= estado >>> 17
@@ -37,7 +39,7 @@ function distribuicaoMonteCarlo(n) {
   const proporcoes = DIGITOS.map(() => new Float64Array(SIMULACOES_BENFORD))
   const mads = Array.from({ length: SIMULACOES_BENFORD }, (_, simulacao) => {
     const observadas = Array(9).fill(0)
-    for (let indice = 0; indice < n; indice += 1) {
+    for (let indice = 0; indice < amostras; indice += 1) {
       const sorteio = aleatorio()
       let inicio = 0
       let fim = acumuladas.length - 1
@@ -49,11 +51,11 @@ function distribuicaoMonteCarlo(n) {
       observadas[inicio] += 1
     }
     observadas.forEach((quantidade, indice) => {
-      proporcoes[indice][simulacao] = quantidade / n
+      proporcoes[indice][simulacao] = quantidade / amostras
     })
     return observadas.reduce(
       (total, quantidade, indice) =>
-        total + Math.abs(quantidade / n - ESPERADO_BENFORD[indice]),
+        total + Math.abs(quantidade / amostras - ESPERADO_BENFORD[indice]),
       0,
     ) / DIGITOS.length
   }).sort((a, b) => a - b)
@@ -70,7 +72,7 @@ function distribuicaoMonteCarlo(n) {
   })
 
   const distribuicao = { mads, faixa }
-  distribuicoesMonteCarlo.set(n, distribuicao)
+  distribuicoesMonteCarlo.set(amostras, distribuicao)
   // shortcut: 64 tamanhos limitam o cache a ~5 MB; elevar se uma resposta repetir n após a 64ª chave.
   if (distribuicoesMonteCarlo.size > 64) {
     distribuicoesMonteCarlo.delete(distribuicoesMonteCarlo.keys().next().value)
@@ -79,7 +81,7 @@ function distribuicaoMonteCarlo(n) {
 }
 
 function pValorMonteCarlo(n, mad) {
-  const { mads } = distribuicaoMonteCarlo(n)
+  const { mads } = distribuicaoMonteCarlo(Math.min(n, MAX_AMOSTRAS_MONTE_CARLO))
   let inicio = 0
   let fim = mads.length
   while (inicio < fim) {
@@ -146,7 +148,7 @@ export function calcularBenford(contagens = []) {
     monte_carlo: {
       simulacoes: SIMULACOES_BENFORD,
       p_valor: pValorMonteCarlo(n, mad),
-      faixa_digitos: distribuicaoMonteCarlo(n).faixa,
+      faixa_digitos: distribuicaoMonteCarlo(Math.min(n, MAX_AMOSTRAS_MONTE_CARLO)).faixa,
     },
     digitos: DIGITOS.map((digito, indice) => ({
       digito,

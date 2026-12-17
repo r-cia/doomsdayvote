@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ESPERADO_BENFORD,
+  MAX_AMOSTRAS_MONTE_CARLO,
   SIMULACOES_BENFORD,
   calcularBenford,
   classificarMad,
@@ -117,6 +118,15 @@ describe('calcularBenford', () => {
 
   it('não há faixa quando n é zero', () => {
     expect(calcularBenford([]).monte_carlo.faixa_digitos).toBeNull();
+  });
+
+  it('limita Monte Carlo a MAX_AMOSTRAS_MONTE_CARLO para amostras grandes', () => {
+    const valores = Array.from({ length: 3500 }, (_, indice) => 10 + indice);
+    const resultado = calcularBenford(valores);
+    expect(MAX_AMOSTRAS_MONTE_CARLO).toBe(2000);
+    expect(resultado.monte_carlo.faixa_digitos).toHaveLength(9);
+    expect(resultado.monte_carlo.p_valor).toBeGreaterThan(0);
+    expect(resultado.monte_carlo.p_valor).toBeLessThanOrEqual(1);
   });
 
   it('reproduz o mesmo p-valor para o mesmo n e distribuição', () => {
